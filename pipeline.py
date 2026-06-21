@@ -1,7 +1,7 @@
 """
 pipeline.py — Pipeline Kompresi Lossless Multi-Cloud (Single File)
-Peneliti : Asep Badrusalam | Teknik Informatika | Universitas Sultan Ageng Tirtayasa
-Target   : SINTA 2 / Scopus Q2-Q3
+Peneliti : Asep Badrusalam | Informatika | Universitas Sultan Ageng Tirtayasa
+Target   : SINTA 4
 
 Penggunaan:
   python pipeline.py                        # Eksperimen penuh
@@ -11,12 +11,6 @@ Penggunaan:
   python pipeline.py --algorithms gzip brotli
   python pipeline.py --sizes 10 50
   python pipeline.py --types txt json
-
-ATURAN ABSOLUT:
-  - Kegagalan cloud provider TIDAK menghentikan pipeline.
-  - n = 3 pengulangan per skenario (+ 1 warmup tidak masuk statistik).
-  - Output hanya 6 metrik final.
-  - SHA256 untuk validasi integritas (BUKAN perbandingan ukuran file).
 """
 
 from __future__ import annotations
@@ -50,18 +44,16 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 1 — KONFIGURASI TERPUSAT
-# ══════════════════════════════════════════════════════════════════════
 
 ALGORITHMS:     tuple[str, ...] = ("gzip", "brotli", "lzma", "zstandard")
 FILE_TYPES:     tuple[str, ...] = ("txt", "csv", "json", "pdf")
 FILE_SIZES_MB:  tuple[int, ...] = (10, 25, 50)
 PLATFORMS:      tuple[str, ...] = ("supabase", "backblaze", "dropbox")
 
-REPEAT:         int = 3          # WAJIB 3 pengulangan
-WARMUP_RUNS:    int = 1          # warmup tidak masuk statistik
-RANDOM_SEED:    int = 42         # reproducibility
+REPEAT:         int = 3          
+WARMUP_RUNS:    int = 1          
+RANDOM_SEED:    int = 42         
 
 GZIP_LEVEL:     int = 9
 BROTLI_QUALITY: int = 11
@@ -91,9 +83,7 @@ STATS_CSV_NAME: str = "statistics_results.csv"
 RETRY_MAX:     int   = 3
 RETRY_BACKOFF: float = 2.0   # wait = RETRY_BACKOFF ^ attempt
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 2 — LOGGING
-# ══════════════════════════════════════════════════════════════════════
 
 def setup_logging(level: int = logging.INFO) -> logging.Logger:
     """Setup logging ASCII-safe tanpa emoji."""
@@ -119,9 +109,7 @@ def setup_logging(level: int = logging.INFO) -> logging.Logger:
 
 log = logging.getLogger("pipeline")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 3 — RETRY DECORATOR
-# ══════════════════════════════════════════════════════════════════════
 
 def _with_retry(name: str):
     """Exponential backoff retry decorator: 1s, 2s, 4s."""
@@ -146,9 +134,7 @@ def _with_retry(name: str):
         return wrapper
     return decorator
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 4 — CHECKSUM SHA256
-# ══════════════════════════════════════════════════════════════════════
 
 class ChecksumValidator:
     """Validasi integritas menggunakan SHA256. DILARANG perbandingan ukuran file."""
@@ -177,9 +163,7 @@ class ChecksumValidator:
             )
         return ok
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 5 — ENGINE KOMPRESI
-# ══════════════════════════════════════════════════════════════════════
 
 @dataclass
 class CompressionResult:
@@ -289,9 +273,7 @@ class CompressionEngine:
         if algorithm == "zstandard": return cls._ZSTD_DECOMP.decompress(data)
         raise ValueError(f"Algoritma tidak dikenal: {algorithm!r}")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 6 — DATASET GENERATOR
-# ══════════════════════════════════════════════════════════════════════
 
 class DatasetGenerator:
     """
@@ -514,9 +496,7 @@ class DatasetGenerator:
         path.write_bytes(b"".join(parts)[:target])
         log.warning("[GEN] PDF fallback (bukan PDF valid). Hasil kompresi PDF tidak representatif.")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 7 — LOGGER ENGINE & CSV
-# ══════════════════════════════════════════════════════════════════════
 
 CSV_COLUMNS = [
     "file_type","file_size_mb","algorithm","cloud_provider","repeat_no",
@@ -608,9 +588,7 @@ def load_csv(path: Optional[Path] = None) -> list[ExperimentRecord]:
             ))
     return records
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 8 — CLOUD CLIENTS (Supabase, Backblaze, Dropbox)
-# ══════════════════════════════════════════════════════════════════════
 
 class SupabaseClient:
     """
@@ -761,9 +739,7 @@ class DropboxClient:
         except Exception as exc:
             log.warning(f"[DROPBOX] delete gagal (non-fatal): {exc}")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 9 — BENCHMARK RUNNER
-# ══════════════════════════════════════════════════════════════════════
 
 class BenchmarkRunner:
     """
@@ -893,9 +869,7 @@ class BenchmarkRunner:
                  f"Error={failed} IntegrityFail={sha_fail}")
         return all_records
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 10 — ANALISIS STATISTIK
-# ══════════════════════════════════════════════════════════════════════
 
 METRIC_KEYS: list[tuple[str, str]] = [
     ("compression_ratio",       "Compression Ratio (CR)"),
@@ -1087,9 +1061,7 @@ def print_summary_table(records: list[ExperimentRecord]) -> None:
               f"{np.mean([r.compression_ratio for r in sub]):>7.3f}")
     print()
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 11 — VISUALISASI (matplotlib only, tanpa seaborn)
-# ══════════════════════════════════════════════════════════════════════
 
 _ALGO_COLORS = {
     "gzip":      "#1f77b4",
@@ -1227,9 +1199,7 @@ def generate_all_graphs(
     log.info(f"[VIZ] {n} grafik disimpan di: {save}/")
     print(f"[INFO] {n} grafik PNG disimpan di: {save}/")
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 12 — EXCEL EXPORT (4 sheet)
-# ══════════════════════════════════════════════════════════════════════
 
 FINAL_METRICS = [
     "compression_ratio","storage_efficiency","compression_time_sec",
@@ -1334,9 +1304,7 @@ def export_excel(
     print(f"[INFO] Excel disimpan: {out}")
     return out
 
-# ══════════════════════════════════════════════════════════════════════
 # BAGIAN 13 — MAIN / CLI
-# ══════════════════════════════════════════════════════════════════════
 
 def _ensure_dirs() -> None:
     for d in ALL_DIRS:
